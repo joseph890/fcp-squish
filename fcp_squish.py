@@ -11,10 +11,11 @@ Clips alternate between lanes 1 and 2, so every other clip sits on top of the
 clip before it and the rest tuck underneath. Each clip is its own connected
 clip, so you can drag any one of them to fine-tune its overlap.
 
-The audio is checked at every cut: if the silence between two lines is
-shorter than the overlap, the overlap is shortened so the next line doesn't
-start before the previous one has finished. A short audio crossfade covers
-each overlap (disable with --no-fades).
+Every cut gets exactly the overlap you ask for with --overlap. The audio is
+measured at each cut and the report shows where the next line now starts
+before the previous one has finished. Add --protect-lines to shorten those
+overlaps instead. A short audio crossfade covers each overlap (disable with
+--no-fades).
 
 Requirements: Python 3.8+, numpy, and ffmpeg on your PATH.
 
@@ -263,14 +264,17 @@ def main():
                     help="how much each clip overlaps the one before it: a number "
                          "of frames (e.g. 2) or seconds with an 's' (e.g. 0.1s). "
                          "Default 2 frames")
+    ap.add_argument("--protect-lines", action="store_true",
+                    help="shorten an overlap wherever it would make the next line "
+                         "start before the previous one has finished")
     ap.add_argument("--min-overlap", type=int, default=1,
-                    help="never overlap less than this many frames, even if the "
-                         "lines are so tight they touch (default 1)")
+                    help="with --protect-lines, never shorten an overlap below this "
+                         "many frames (default 1)")
     ap.add_argument("--quiet-db", type=float, default=25.0,
                     help="audio this many dB below the speaking level counts as "
-                         "silence when checking that lines don't collide (default 25)")
+                         "silence when measuring the gap between lines (default 25)")
     ap.add_argument("--ignore-audio", action="store_true",
-                    help="use exactly --overlap everywhere without checking the audio")
+                    help="don't analyse the audio at all (faster; no 'room' column)")
     ap.add_argument("--lanes", choices=["alternate", "stack"], default="alternate",
                     help="alternate: clips alternate between lanes 1 and 2, so every "
                          "other clip sits on top of the one before it and the rest "
@@ -391,13 +395,17 @@ def main():
                                       args.quiet_db)
                 room = tail + head
                 safe = int(room / float(frame))
-                if safe < target:
+                if safe < target and args.protect_lines:
                     ov_frames = max(safe, args.min_overlap)
                     note = ("lines touch at %d frame%s" % (ov_frames, "" if ov_frames == 1 else "s")
                             if safe < args.min_overlap else "shortened so lines don't collide")
             elif audio is not None:
                 note = "audio not checked (%s)" % (prev.why_not or it.why_not)
-            ov_frames = min(ov_frames, limit)
+            if ov_frames > limit:
+                ov_frames = limit
+                note = "capped: clip is only %.3fs long" % float(min(prev.duration, it.duration))
+            if room is not None and not note and ov_frames * float(frame) > room + 1e-6:
+                note = "lines overlap by %.3fs" % (ov_frames * float(frame) - room)
             overlaps[id(it)] = ov_frames * frame
             report.append((prev.name, it.name, ov_frames, ov_frames * frame, room, note))
         prev = it
@@ -488,6 +496,8 @@ def main():
     print()
     print("'room' is the silence between the two lines: overlapping by more than")
     print("that makes the next line start before the previous one has finished.")
+    if not args.protect_lines and not args.ignore_audio:
+        print("(Add --protect-lines to shorten those overlaps automatically.)")
     print()
     print("%-4s %-24s %-24s %7s %8s %7s  %s" % ("#", "outgoing clip", "incoming clip",
                                               "frames", "seconds", "room", ""))
@@ -495,8 +505,8 @@ def main():
         print("%-4d %-24.24s %-24.24s %7d %8.3f %7s  %s"
               % (i, a, b, fr, float(sec), "-" if room is None else "%.3f" % room, note))
     print()
-    print("Clips: %d   cuts: %d   shortened or touching: %d"
-          % (len(placed), len(report), sum(1 for r in report if r[5] and "audio" not in r[5])))
+    print("Clips: %d   cuts: %d   total overlap: %.3fs"
+          % (len(placed), len(report), float(sum(r[3] for r in report))))
     print("Timeline length: %.2fs -> %.2fs"
           % (float(sum(it.duration for it in items)), float(total)))
     if dropped:

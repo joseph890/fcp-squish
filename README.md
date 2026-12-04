@@ -9,9 +9,11 @@ slightly overlaps the one before it, by 2 frames by default.
   the clip before it, and the next one tucks **underneath**.
 - Every clip is its own connected clip, so you can fine-tune any overlap by
   dragging that clip.
-- The audio is checked at every cut. If the silence between two lines is
-  shorter than the overlap, the overlap is shortened so the next line doesn't
-  start before the previous one finishes.
+- Every cut gets exactly the overlap you set, so a bigger overlap means a
+  shorter timeline.
+- The audio is measured at every cut, and the report shows where the next
+  line now starts before the previous one finishes. Add `--protect-lines` to
+  have those overlaps shortened instead.
 
 ## Requirements
 
@@ -41,22 +43,23 @@ A table with one row per cut:
 
 ```
 #    outgoing clip   incoming clip   frames  seconds    room
-1    Line 1          Line 2               2    0.080   0.245
-2    Line 2          Line 3               1    0.040   0.055  shortened so lines don't collide
-3    Line 3          Line 4               1    0.040   0.000  lines touch at 1 frame
+1    Line 1          Line 2               6    0.240   0.245
+2    Line 2          Line 3               6    0.240   0.055  lines overlap by 0.185s
+3    Line 3          Line 4               6    0.240   0.000  lines overlap by 0.240s
 ```
 
 **room** is the silence between the end of one line and the start of the
-next. You can drag a clip earlier by up to that much before the lines run
-into each other.
+next. An overlap bigger than that makes the two lines play over each other
+for the difference.
 
 ## Options
 
 | option | default | meaning |
 | --- | --- | --- |
 | `--overlap` | `2` | overlap at each cut, in frames (`3`) or seconds (`0.1s`) |
-| `--min-overlap` | `1` | never overlap less than this many frames, even where lines touch |
-| `--ignore-audio` | off | use exactly `--overlap` everywhere, without checking the audio |
+| `--protect-lines` | off | shorten an overlap wherever the lines would play over each other |
+| `--min-overlap` | `1` | with `--protect-lines`, never shorten an overlap below this many frames |
+| `--ignore-audio` | off | skip the audio analysis (faster, no "room" column) |
 | `--quiet-db` | `25` | how far below your speaking level counts as silence |
 | `--lanes` | `alternate` | `alternate`: on top / underneath, on lanes 1 and 2. `stack`: each clip one lane higher, so the incoming clip is always on top |
 | `--no-fades` | off | don't add a short audio crossfade over each overlap |
