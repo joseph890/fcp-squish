@@ -252,7 +252,12 @@ def main():
                     "before it.")
     ap.add_argument("video", help="the source video file used in the project")
     ap.add_argument("project", help="Final Cut Pro XML export (.fcpxml or .fcpxmld)")
-    ap.add_argument("-o", "--output", help="output .fcpxml (default: <project> squished.fcpxml)")
+    ap.add_argument("-n", "--name",
+                    help="name for the new project and its file, e.g. \"Episode 3 final\" "
+                         "makes \"Episode 3 final.fcpxml\" next to the project file, and "
+                         "the project shows up in Final Cut as \"Episode 3 final\"")
+    ap.add_argument("-o", "--output", help="full path for the output .fcpxml "
+                    "(default: <project> squished.fcpxml next to the project file)")
     ap.add_argument("--project-name", help="which project to use if the XML has several")
     ap.add_argument("--overlap", default="2",
                     help="how much each clip overlaps the one before it: a number "
@@ -279,6 +284,15 @@ def main():
     ap.add_argument("--sample-rate", type=int, default=16000,
                     help="audio analysis sample rate (default 16000)")
     args = ap.parse_args()
+
+    new_name = None
+    if args.name:
+        new_name = args.name.strip()
+        for ext in (".fcpxmld", ".fcpxml"):
+            if new_name.lower().endswith(ext):
+                new_name = new_name[:-len(ext)].strip()
+        if not new_name or "/" in new_name:
+            sys.exit("--name should be a plain name like \"My Project v2\" (no folders)")
 
     if not os.path.exists(args.video):
         sys.exit("Video not found: %s" % args.video)
@@ -439,8 +453,10 @@ def main():
         gap.append(child)
 
     sequence.set("duration", fmt_time(total))
-    old_name = project.get("name", "Project")
-    project.set("name", old_name + " (squished)")
+    if new_name:
+        project.set("name", new_name)
+    else:
+        project.set("name", project.get("name", "Project") + " (squished)")
     for attr in ("uid", "id", "modDate"):
         if attr in project.attrib:
             del project.attrib[attr]
@@ -452,6 +468,9 @@ def main():
                 parent.remove(child)
 
     out = args.output
+    if not out and new_name:
+        folder = os.path.dirname(os.path.abspath(args.project.rstrip("/\\")))
+        out = os.path.join(folder, new_name + ".fcpxml")
     if not out:
         stem = args.project.rstrip("/\\")
         for ext in (".fcpxmld", ".fcpxml"):

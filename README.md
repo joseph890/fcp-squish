@@ -29,8 +29,8 @@ slightly overlaps the one before it, by 2 frames by default.
    python3 fcp_squish.py "/path/to/video.mov" "/path/to/My Project.fcpxml"
    ```
 
-   This writes `My Project squished.fcpxml` next to the input file (choose
-   another name with `-o out.fcpxml`) and prints a table showing how much
+   This writes `My Project squished.fcpxml` next to the input file (name it yourself
+   with `-n "My New Name"`) and prints a table showing how much
    each pair of clips was overlapped.
 3. In Final Cut Pro choose **File > Import > XML...** and pick the new file.
    It comes in as a project named `<original name> (squished)`.
@@ -61,7 +61,8 @@ into each other.
 | `--lanes` | `alternate` | `alternate`: on top / underneath, on lanes 1 and 2. `stack`: each clip one lane higher, so the incoming clip is always on top |
 | `--no-fades` | off | don't add a short audio crossfade over each overlap |
 | `--fade-type` | `linear` | `linear`, `easeIn`, `smooth` or `easeOut` |
-| `-o, --output` | `<project> squished.fcpxml` | output file |
+| `-n, --name` | `<project> (squished)` | name for the new project; the file is saved as `<name>.fcpxml` next to your project file |
+| `-o, --output` | `<project> squished.fcpxml` | full path for the output file, if you want it somewhere else |
 | `--project-name` | first project | which project to use if the XML holds several |
 
 ## Notes
